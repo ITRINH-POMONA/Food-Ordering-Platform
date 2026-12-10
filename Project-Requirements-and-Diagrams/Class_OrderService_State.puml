@@ -1,0 +1,153 @@
+@startuml
+title Class Diagram - Order Service, Order Lifecycle and Event Handling (State)
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class Order {
+    - orderId : String
+    - customerId : String
+    - paymentMethod : String
+    - subtotal : BigDecimal
+    - discount : BigDecimal
+    - total : BigDecimal
+    - cancellationReason : String
+    - state : OrderState
+    + status() : OrderStatus
+    + onPaymentSucceeded()
+    + onPaymentFailed()
+    + onKitchenPreparing()
+    + onKitchenReady()
+    + onKitchenRejected()
+    + requestCancel()
+    + onCancelConfirmed()
+    + onCancelRefused(kitchenStatus : OrderStatus)
+    + recordRefund()
+    ~ changeState(next : OrderState, note : String)
+}
+
+class OrderItem {
+    - menuItemId : String
+    - name : String
+    - unitPrice : BigDecimal
+    - quantity : int
+}
+
+class StatusHistoryEntry {
+    - status : OrderStatus
+    - timestamp : Instant
+    - note : String
+}
+
+enum OrderStatus {
+    PENDING_PAYMENT
+    PAID
+    PREPARING
+    READY
+    CANCEL_REQUESTED
+    CANCELLED
+}
+
+Order "1" *-- "*" OrderItem
+Order "1" *-- "*" StatusHistoryEntry
+Order --> OrderStatus
+
+' =====================================================
+' STATE
+' =====================================================
+
+interface OrderState <<State>> {
+    + status() : OrderStatus
+    + onPaymentSucceeded(order : Order)
+    + onPaymentFailed(order : Order)
+    + onKitchenPreparing(order : Order)
+    + onKitchenReady(order : Order)
+    + onKitchenRejected(order : Order)
+    + requestCancel(order : Order)
+    + onCancelConfirmed(order : Order)
+    + onCancelRefused(order : Order, kitchenStatus : OrderStatus)
+}
+
+class PendingPaymentState {
+    onPaymentSucceeded : to Paid
+    onPaymentFailed : to Cancelled
+}
+
+class PaidState {
+    onKitchenPreparing : to Preparing
+    onKitchenRejected : to Cancelled
+    requestCancel : to CancelRequested
+}
+
+class PreparingState {
+    onKitchenReady : to Ready
+}
+
+class ReadyState {
+    final state, no changes allowed
+}
+
+class CancelRequestedState {
+    onCancelConfirmed : to Cancelled
+    onKitchenRejected : to Cancelled
+    onCancelRefused : back to Preparing or Ready
+}
+
+class CancelledState {
+    final state, no changes allowed
+}
+
+OrderState <|.. PendingPaymentState
+OrderState <|.. PaidState
+OrderState <|.. PreparingState
+OrderState <|.. ReadyState
+OrderState <|.. CancelRequestedState
+OrderState <|.. CancelledState
+Order o-- OrderState : current state
+
+note bottom of OrderState
+  Any change a state does not allow throws InvalidTransitionException.
+  A late event that reaches a final state is logged and ignored
+  by the listener.
+end note
+
+' =====================================================
+' EVENT HANDLING
+' =====================================================
+
+class OrderEventListener {
+    + onPaymentSucceeded(event)
+    + onPaymentFailed(event)
+    + onPaymentRefunded(event)
+    + onKitchenPreparing(event)
+    + onKitchenReady(event)
+    + onKitchenRejected(event)
+    + onKitchenCancelConfirmed(event)
+    + onKitchenCancelRefused(event)
+}
+
+interface OrderRepository {
+    + save(order : Order)
+    + findById(orderId : String) : Order
+}
+
+interface EventPublisher {
+    + publish(routingKey : String, event : Object)
+}
+
+OrderEventListener --> OrderRepository : load and save
+OrderEventListener ..> Order : applies the event
+OrderEventListener --> EventPublisher : publishes order.paid
+
+note bottom of OrderEventListener
+  Consumes: payment.succeeded, payment.failed, payment.refunded,
+  kitchen.preparing, kitchen.ready, kitchen.rejected,
+  kitchen.cancel_confirmed, kitchen.cancel_refused.
+  Publishes order.paid (with the items) once an order becomes PAID.
+  A duplicate event is harmless: the state no longer allows it,
+  so it is logged and ignored.
+end note
+
+@enduml

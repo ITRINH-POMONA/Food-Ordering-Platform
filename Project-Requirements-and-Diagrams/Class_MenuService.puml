@@ -1,0 +1,104 @@
+@startuml
+title Class Diagram - Menu Service (Adapter)
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class MenuController {
+    + listMenu(category : String, name : String) : List<MenuItem>
+    + getItem(id : String) : MenuItem
+    + importMeals(request : ImportRequest) : ImportResult
+}
+
+class MenuService {
+    + listMenu(category : String, name : String) : List<MenuItem>
+    + getItem(id : String) : MenuItem
+    + importMeals(query : String) : int
+}
+
+MenuController --> MenuService
+
+' =====================================================
+' ADAPTER
+' =====================================================
+
+interface MenuSource <<Target>> {
+    + search(query : String) : List<MenuItem>
+}
+
+class MealDbAdapter <<Adapter>> {
+    - client : MealDbClient
+    + search(query : String) : List<MenuItem>
+    - toMenuItem(meal : MealDbMeal) : MenuItem
+}
+
+class MealDbClient <<Adaptee>> {
+    - baseUrl : String
+    + searchByName(query : String) : List<MealDbMeal>
+}
+
+class MealDbMeal <<external format>> {
+    - idMeal : String
+    - strMeal : String
+    - strCategory : String
+    - strArea : String
+    - strMealThumb : String
+}
+
+MenuSource <|.. MealDbAdapter
+MealDbAdapter --> MealDbClient : wraps
+MealDbClient ..> MealDbMeal : returns
+MealDbAdapter ..> MenuItem : produces
+MenuService --> MenuSource : uses
+
+note bottom of MealDbAdapter
+  The only class that knows TheMealDB field names.
+  Replacing the data source, or using a fake in tests,
+  means providing another MenuSource.
+end note
+
+class MealDbUnavailableException
+
+MealDbClient ..> MealDbUnavailableException : throws on\ntimeout or error
+
+' =====================================================
+' DOMAIN AND PERSISTENCE
+' =====================================================
+
+class MenuItem {
+    - id : String
+    - mealDbId : String
+    - name : String
+    - category : String
+    - area : String
+    - imageUrl : String
+    - price : BigDecimal
+    - available : boolean
+}
+
+class PriceRule {
+    + priceFor(category : String) : BigDecimal
+}
+
+interface MenuItemRepository {
+    + findAll() : List<MenuItem>
+    + findById(id : String) : MenuItem
+    + findByCategory(category : String) : List<MenuItem>
+    + searchByName(name : String) : List<MenuItem>
+    + saveOrUpdate(item : MenuItem)
+}
+
+class JpaMenuItemRepository
+
+MenuItemRepository <|.. JpaMenuItemRepository
+MenuService --> MenuItemRepository
+MenuService --> PriceRule : prices imported items
+MenuItemRepository ..> MenuItem
+
+note right of PriceRule
+  TheMealDB has no prices, so a price
+  per category is assigned, with a default.
+end note
+
+@enduml

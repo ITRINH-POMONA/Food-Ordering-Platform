@@ -1,0 +1,65 @@
+@startuml
+title Sequence - Place an Order (synchronous part inside the Order Service)
+
+skinparam shadowing false
+autonumber
+
+actor Customer
+participant OrderController
+participant OrderFacade
+participant "OrderValidator\nchain" as Chain
+participant MenuClient
+participant "Menu Service" as Menu
+participant DiscountSelector
+participant PlaceOrderCommand
+participant OrderRepository
+participant EventPublisher
+queue RabbitMQ as MQ
+
+Customer -> OrderController : POST /api/orders\n{customerId, items, paymentMethod, promoCode}
+OrderController -> OrderFacade : placeOrder(request)
+
+== Validate (Chain of Responsibility) ==
+OrderFacade -> Chain : validate(context)
+note right of Chain
+  CustomerDetails -> Items -> Availability -> OrderLimit.
+  Stops at the first rule that fails.
+end note
+Chain -> MenuClient : getItem(menuItemId) for each line
+MenuClient -> Menu : GET /api/menu/{id}
+Menu --> MenuClient : name, price, available
+MenuClient --> Chain : item details
+Chain --> OrderFacade : ValidationResult
+
+alt a rule failed
+    OrderFacade --> OrderController : InvalidOrderException(reason)
+    OrderController --> Customer : 400 Bad Request {reason}\n(nothing is saved or published)
+else all rules passed
+
+    == Price (Strategy) ==
+    OrderFacade -> DiscountSelector : bestDiscount(context)
+    DiscountSelector --> OrderFacade : largest qualifying discount\n(WELCOME10, bulk 5+ items, or none)
+
+    == Save and publish (Command) ==
+    OrderFacade -> OrderFacade : build the order (items with name and price\nsnapshot, totals, status PENDING_PAYMENT)
+    OrderFacade -> PlaceOrderCommand : new PlaceOrderCommand(order)
+    OrderFacade -> PlaceOrderCommand : execute()
+    PlaceOrderCommand -> OrderRepository : save(order as PENDING_PAYMENT,\nwith item name and price snapshot)
+    PlaceOrderCommand -> EventPublisher : publish(order.placed)
+    EventPublisher -> MQ : order.placed\n(correlation id = order id)
+    PlaceOrderCommand --> OrderFacade : order
+    OrderFacade --> OrderController : OrderResponse
+    OrderController --> Customer : 201 Created\n{orderId, status: PENDING_PAYMENT}
+end
+
+note over MenuClient
+  If the Menu Service cannot be reached, the order
+  is rejected with 503 and nothing is saved.
+end note
+
+note over OrderRepository, EventPublisher
+  Saving and publishing are two separate steps. An outbox
+  table is a possible refactoring to make them atomic.
+end note
+
+@enduml

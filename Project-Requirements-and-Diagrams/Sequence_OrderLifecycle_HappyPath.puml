@@ -1,0 +1,57 @@
+@startuml
+title Sequence - Order Lifecycle, Happy Path (after order.placed is published)
+
+skinparam shadowing false
+autonumber
+
+actor Customer
+participant "Order Service" as OS
+queue RabbitMQ as MQ
+participant "Payment Service" as PS
+participant "Kitchen Service" as KS
+actor "Kitchen Staff" as Staff
+
+== Payment ==
+MQ -> PS : order.placed
+PS -> PS : already handled this order?\n(idempotency check by order id)
+PS -> PS : PaymentCreator for the method\n-> createProcessor() -> charge()
+PS -> PS : save payment as SUCCEEDED
+PS -> MQ : payment.succeeded
+
+== Order is paid, kitchen ticket is created ==
+MQ -> OS : payment.succeeded
+OS -> OS : PendingPaymentState -> PaidState\n(status history updated)
+OS -> MQ : order.paid\n(carries the items to cook)
+MQ -> KS : order.paid
+KS -> KS : under the ticket limit?\ncreate ticket as QUEUED
+note right of KS
+  The kitchen only hears about an order after the Order
+  Service has marked it PAID, and the event carries the items.
+end note
+
+== Kitchen works on it ==
+Staff -> KS : GET /api/tickets?status=QUEUED
+KS --> Staff : queued tickets
+Staff -> KS : POST /api/tickets/{id}/start
+KS -> KS : StartPreparingCommand\nQUEUED -> PREPARING
+KS -> MQ : kitchen.preparing
+MQ -> OS : kitchen.preparing
+OS -> OS : PaidState -> PreparingState
+
+Staff -> KS : POST /api/tickets/{id}/ready
+KS -> KS : MarkReadyCommand\nPREPARING -> READY
+KS -> MQ : kitchen.ready
+MQ -> OS : kitchen.ready
+OS -> OS : PreparingState -> ReadyState (final)
+
+== Customer checks progress ==
+Customer -> OS : GET /api/orders/{id}
+OS --> Customer : status READY\n+ status history
+
+note over OS, KS
+  The customer was told PENDING_PAYMENT when placing the order.
+  Every later change arrived through events, so the status
+  is eventually consistent and the customer checks it again.
+end note
+
+@enduml

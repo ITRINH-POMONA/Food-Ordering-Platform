@@ -1,0 +1,86 @@
+@startuml
+title Food Ordering Platform - Use Case Diagram
+
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor Customer
+actor "Kitchen Staff" as Staff
+actor "TheMealDB\n(external API)" as MealDB
+
+rectangle "Food Ordering Platform" {
+
+    package "Menu" {
+        usecase "Import Meals\nfrom TheMealDB" as UC_Import
+        usecase "Browse and\nSearch Menu" as UC_Browse
+    }
+
+    package "Ordering" {
+        usecase "Place an Order" as UC_Place
+        usecase "Validate Order" as UC_Validate
+        usecase "Apply Discount" as UC_Discount
+        usecase "Process Payment" as UC_Pay
+        usecase "View Order Status\nand History" as UC_View
+        usecase "Cancel an Order" as UC_Cancel
+        usecase "Refund Payment" as UC_Refund
+    }
+
+    package "Kitchen" {
+        usecase "View Kitchen\nTickets" as UC_Tickets
+        usecase "Start and Finish\nPreparing a Ticket" as UC_Progress
+        usecase "Reject a Ticket" as UC_Reject
+    }
+}
+
+' ======================================
+' Customer goals
+' ======================================
+Customer --> UC_Browse
+Customer --> UC_Place
+Customer --> UC_View
+Customer --> UC_Cancel
+
+' ======================================
+' Kitchen staff goals
+' ======================================
+Staff --> UC_Import
+Staff --> UC_Tickets
+Staff --> UC_Progress
+Staff --> UC_Reject
+
+' ======================================
+' External system
+' ======================================
+UC_Import -- MealDB
+
+' ======================================
+' Includes: steps that always happen as part of a goal
+' ======================================
+UC_Place .> UC_Validate : <<include>>
+UC_Place .> UC_Discount : <<include>>
+UC_Place .> UC_Pay : <<include>>
+UC_Cancel .> UC_Refund : <<include>>
+UC_Reject .> UC_Refund : <<include>>
+
+note right of UC_Pay
+  Payment, refunds, and status changes happen
+  automatically through RabbitMQ events after
+  the customer or staff member acts.
+end note
+
+note right of UC_View
+  Also shows the payment status.
+end note
+
+note right of UC_Cancel
+  Only a paid order can be cancelled,
+  and only until the kitchen starts it.
+end note
+
+note right of UC_Reject
+  Also happens automatically when the
+  kitchen is at its ticket limit.
+end note
+
+@enduml

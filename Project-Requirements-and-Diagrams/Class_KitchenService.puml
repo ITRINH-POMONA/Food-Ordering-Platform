@@ -1,0 +1,144 @@
+@startuml
+title Class Diagram - Kitchen Service (Command)
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class KitchenEventListener {
+    + onOrderPaid(event)
+    + onOrderCancelRequested(event)
+}
+
+class TicketController {
+    + listTickets(status : TicketStatus) : List<Ticket>
+    + start(ticketId : String) : Ticket
+    + ready(ticketId : String) : Ticket
+    + reject(ticketId : String, reason : String) : Ticket
+}
+
+class KitchenService {
+    - ticketLimit : int
+    + createTicket(event : OrderPaidEvent)
+    + handleCancelRequest(orderId : String)
+    + execute(command : TicketCommand) : Ticket
+}
+
+KitchenEventListener --> KitchenService
+TicketController --> KitchenService
+KitchenService --> TicketRepository
+KitchenService --> EventPublisher
+
+' =====================================================
+' COMMAND
+' =====================================================
+
+interface TicketCommand <<Command>> {
+    + execute() : Ticket
+}
+
+class StartPreparingCommand {
+    - ticketId : String
+    + execute() : Ticket
+}
+
+class MarkReadyCommand {
+    - ticketId : String
+    + execute() : Ticket
+}
+
+class RejectTicketCommand {
+    - ticketId : String
+    - reason : String
+    + execute() : Ticket
+}
+
+TicketCommand <|.. StartPreparingCommand
+TicketCommand <|.. MarkReadyCommand
+TicketCommand <|.. RejectTicketCommand
+
+TicketController ..> StartPreparingCommand : creates
+TicketController ..> MarkReadyCommand : creates
+TicketController ..> RejectTicketCommand : creates
+KitchenService ..> TicketCommand : runs
+
+StartPreparingCommand --> TicketRepository
+StartPreparingCommand --> EventPublisher
+MarkReadyCommand --> TicketRepository
+MarkReadyCommand --> EventPublisher
+RejectTicketCommand --> TicketRepository
+RejectTicketCommand --> EventPublisher
+
+note bottom of RejectTicketCommand
+  Staff actions arrive as REST calls and are turned into command
+  objects, so each action runs through one code path and is logged.
+  The optional automatic mode uses the same commands.
+end note
+
+' =====================================================
+' DOMAIN AND PERSISTENCE
+' =====================================================
+
+class Ticket {
+    - ticketId : String
+    - orderId : String <<unique>>
+    - status : TicketStatus
+    - createdAt : Instant
+    + start()
+    + markReady()
+    + reject(reason : String)
+    + cancel()
+}
+
+class TicketItem {
+    - name : String
+    - quantity : int
+}
+
+enum TicketStatus {
+    QUEUED
+    PREPARING
+    READY
+    REJECTED
+    CANCELLED
+}
+
+Ticket "1" *-- "*" TicketItem
+Ticket --> TicketStatus
+
+interface TicketRepository {
+    + save(ticket : Ticket)
+    + findById(ticketId : String) : Ticket
+    + findByOrderId(orderId : String) : Ticket
+    + findByStatus(status : TicketStatus) : List<Ticket>
+    + countActive() : int
+}
+
+class JpaTicketRepository
+TicketRepository <|.. JpaTicketRepository
+
+interface EventPublisher {
+    + publish(routingKey : String, event : Object)
+}
+
+class RabbitEventPublisher
+EventPublisher <|.. RabbitEventPublisher
+
+class AutoModeScheduler <<optional>> {
+    + advanceTickets()
+}
+
+AutoModeScheduler ..> TicketCommand : creates and runs
+
+note bottom of KitchenService
+  createTicket(): the event carries the items. If active tickets are at
+  the limit (default 10), publish kitchen.rejected instead.
+  handleCancelRequest(): if the ticket is QUEUED, cancel it and publish
+  kitchen.cancel_confirmed; if it is PREPARING or READY, publish
+  kitchen.cancel_refused; if it was already rejected, do nothing.
+  Consumes: order.paid, order.cancel_requested.
+  Publishes: kitchen.preparing, kitchen.ready, kitchen.rejected,
+  kitchen.cancel_confirmed, kitchen.cancel_refused.
+end note
+
+@enduml

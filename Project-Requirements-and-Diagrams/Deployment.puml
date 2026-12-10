@@ -1,0 +1,65 @@
+@startuml
+title Deployment - Docker Compose on One Machine
+
+skinparam shadowing false
+
+node "Developer machine" {
+
+    node "Browser" as Browser {
+        artifact "Swagger UI\n(one page per service)" as Swagger
+        artifact "RabbitMQ management page" as MgmtUI
+    }
+
+    node "Docker host (docker compose up)" as Host {
+
+        node "Docker network: food-net" as Net {
+
+            node "order-service\nSpring Boot, port 8082" as orderSvc
+            node "menu-service\nSpring Boot, port 8081" as menuSvc
+            node "payment-service\nSpring Boot, port 8083" as paySvc
+            node "kitchen-service\nSpring Boot, port 8084" as kitchenSvc
+
+            node "rabbitmq\nAMQP 5672, management 15672" as rabbit
+
+            node "postgres, port 5432" as pg {
+                database "order_db" as orderDb
+                database "menu_db" as menuDb
+                database "payment_db" as payDb
+                database "kitchen_db" as kitchenDb
+            }
+        }
+    }
+}
+
+cloud "TheMealDB\nhttps://www.themealdb.com" as mealdb
+
+' ---------- From the browser (published ports) ----------
+Swagger --> orderSvc : HTTP 8082
+Swagger --> menuSvc : HTTP 8081
+Swagger --> paySvc : HTTP 8083
+Swagger --> kitchenSvc : HTTP 8084
+MgmtUI --> rabbit : HTTP 15672
+
+' ---------- Between services ----------
+orderSvc --> menuSvc : REST (read items)
+orderSvc ..> rabbit : AMQP
+paySvc ..> rabbit : AMQP
+kitchenSvc ..> rabbit : AMQP
+
+' ---------- Databases ----------
+orderSvc --> orderDb : JDBC
+menuSvc --> menuDb : JDBC
+paySvc --> payDb : JDBC
+kitchenSvc --> kitchenDb : JDBC
+
+' ---------- Internet ----------
+menuSvc --> mealdb : HTTPS (outbound)
+
+note bottom of Net
+  One container per service, one PostgreSQL container with a
+  separate database per service, and one RabbitMQ container.
+  The whole system starts with a single "docker compose up".
+  Passwords and URLs come from environment variables.
+end note
+
+@enduml

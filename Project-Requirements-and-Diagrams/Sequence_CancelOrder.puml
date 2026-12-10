@@ -1,0 +1,64 @@
+@startuml
+title Sequence - Customer Cancels a Paid Order
+
+skinparam shadowing false
+autonumber
+
+actor Customer
+participant OrderController
+participant OrderFacade
+participant CancelOrderCommand
+participant "Order\n(state)" as Order
+queue RabbitMQ as MQ
+participant "Kitchen Service" as KS
+participant "Payment Service" as PS
+
+Customer -> OrderController : POST /api/orders/{id}/cancel
+OrderController -> OrderFacade : cancelOrder(id)
+OrderFacade -> CancelOrderCommand : execute()
+CancelOrderCommand -> Order : requestCancel()
+
+alt order is PAID
+    Order -> Order : PaidState -> CancelRequestedState
+    CancelOrderCommand -> MQ : order.cancel_requested
+    CancelOrderCommand --> OrderController : order
+    OrderController --> Customer : 202 Accepted\nstatus CANCEL_REQUESTED
+
+    MQ -> KS : order.cancel_requested
+    note right of KS
+      order.paid and order.cancel_requested use the same kitchen
+      queue, so the ticket already exists when this arrives.
+      If the ticket was already rejected, the kitchen does nothing.
+    end note
+
+    alt ticket still QUEUED
+        KS -> KS : ticket QUEUED -> CANCELLED
+        KS -> MQ : kitchen.cancel_confirmed
+        par Order Service
+            MQ -> Order : kitchen.cancel_confirmed
+            Order -> Order : CancelRequestedState -> CancelledState
+        else Payment Service
+            MQ -> PS : kitchen.cancel_confirmed
+            PS -> PS : refund, save payment as REFUNDED
+            PS -> MQ : payment.refunded
+            MQ -> Order : payment.refunded\n(recorded in status history)
+        end
+    else ticket already PREPARING or READY
+        KS -> MQ : kitchen.cancel_refused\n(carries the current ticket status)
+        MQ -> Order : kitchen.cancel_refused
+        Order -> Order : CancelRequestedState -> back to\nPREPARING or READY
+    end
+
+else order is PENDING_PAYMENT, PREPARING, READY, or already final
+    Order --> CancelOrderCommand : InvalidTransitionException
+    CancelOrderCommand --> OrderController : error
+    OrderController --> Customer : 409 Conflict\n(order cannot be cancelled in this state)
+end
+
+note over Customer, PS
+  The customer gets 202 straight away. The final outcome
+  (CANCELLED or back to preparing) arrives through events,
+  so the customer checks the order status again.
+end note
+
+@enduml

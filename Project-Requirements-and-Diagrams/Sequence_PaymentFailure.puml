@@ -1,0 +1,36 @@
+@startuml
+title Sequence - Payment Failure (order is cancelled, kitchen never involved)
+
+skinparam shadowing false
+autonumber
+
+actor Customer
+participant "Order Service" as OS
+queue RabbitMQ as MQ
+participant "Payment Service" as PS
+participant "Kitchen Service" as KS
+
+MQ -> PS : order.placed
+PS -> PS : PaymentCreator for the method\n-> createProcessor() -> charge()
+
+alt card with token "tok_fail"
+    PS -> PS : CardProcessor declines
+else wallet and total over $100
+    PS -> PS : WalletProcessor declines
+end
+
+PS -> PS : save payment as FAILED
+PS -> MQ : payment.failed
+
+MQ -> OS : payment.failed
+OS -> OS : PendingPaymentState -> CancelledState\nreason PAYMENT_FAILED
+
+note over KS
+  The Kitchen Service only hears about paid orders (order.paid),
+  so it never sees this order and creates no ticket.
+end note
+
+Customer -> OS : GET /api/orders/{id}
+OS --> Customer : status CANCELLED\nreason PAYMENT_FAILED
+
+@enduml

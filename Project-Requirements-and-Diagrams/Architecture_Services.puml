@@ -1,0 +1,56 @@
+@startuml
+title Architecture - Services, Data Ownership, and Communication
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+actor Customer
+actor "Kitchen Staff" as Staff
+cloud "TheMealDB\n(public API)" as MealDB
+
+package "Food Ordering Platform" {
+
+    component "Order Service\n(customer entry point)" as OS
+    component "Menu Service" as MS
+    component "Payment Service" as PS
+    component "Kitchen Service" as KS
+
+    queue "RabbitMQ\ntopic exchange: food.events" as MQ
+
+    database "order_db\norders, items, history" as ODB
+    database "menu_db\nmenu items" as MDB
+    database "payment_db\npayments, refunds" as PDB
+    database "kitchen_db\ntickets" as KDB
+}
+
+' ---------- Synchronous (REST / HTTP) ----------
+Customer --> OS : place, view, cancel\n(REST)
+Customer --> MS : browse menu\n(REST)
+Customer --> PS : payment status\n(REST, read only)
+Staff --> KS : view, start, finish, reject\n(REST)
+Staff --> MS : import meals\n(REST)
+OS --> MS : check items and prices\n(REST, read only)
+MS --> MealDB : search meals\n(HTTPS, through adapter)
+
+' ---------- Data ownership ----------
+OS --> ODB
+MS --> MDB
+PS --> PDB
+KS --> KDB
+
+' ---------- Asynchronous (events) ----------
+OS ..> MQ : order.placed\norder.paid\norder.cancel_requested
+PS ..> MQ : payment.succeeded\npayment.failed\npayment.refunded
+KS ..> MQ : kitchen.preparing\nkitchen.ready\nkitchen.rejected\nkitchen.cancel_confirmed\nkitchen.cancel_refused
+
+MQ ..> OS : payment.*\nkitchen.*
+MQ ..> PS : order.placed\nkitchen.rejected\nkitchen.cancel_confirmed
+MQ ..> KS : order.paid\norder.cancel_requested
+
+legend right
+  Solid arrow: synchronous call (REST or HTTPS)
+  Dashed arrow: asynchronous event through RabbitMQ
+  Each service reads and writes only its own database.
+endlegend
+
+@enduml

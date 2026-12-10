@@ -1,0 +1,158 @@
+@startuml
+title Class Diagram - Payment Service (Factory Method)
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class PaymentEventListener {
+    + onOrderPlaced(event)
+    + onKitchenRejected(event)
+    + onKitchenCancelConfirmed(event)
+}
+
+class PaymentController {
+    + getPaymentForOrder(orderId : String) : Payment
+}
+
+class PaymentService {
+    + process(event : OrderPlacedEvent)
+    + refund(orderId : String)
+}
+
+PaymentEventListener --> PaymentService
+PaymentController --> PaymentRepository
+PaymentService --> PaymentRepository
+PaymentService --> PaymentCreatorRegistry
+PaymentService --> EventPublisher
+
+' =====================================================
+' FACTORY METHOD
+' =====================================================
+
+abstract class PaymentCreator <<Creator>> {
+    + charge(request : PaymentRequest) : PaymentResult
+    + refund(payment : Payment) : PaymentResult
+    # {abstract} createProcessor() : PaymentProcessor
+}
+
+class CardPaymentCreator {
+    # createProcessor() : PaymentProcessor
+}
+
+class WalletPaymentCreator {
+    # createProcessor() : PaymentProcessor
+}
+
+class CashPaymentCreator {
+    # createProcessor() : PaymentProcessor
+}
+
+interface PaymentProcessor <<Product>> {
+    + charge(request : PaymentRequest) : PaymentResult
+    + refund(payment : Payment) : PaymentResult
+}
+
+class CardProcessor {
+    declines the test token tok_fail
+}
+
+class WalletProcessor {
+    declines orders over $100
+}
+
+class CashOnPickupProcessor {
+    always accepts
+}
+
+PaymentCreator <|-- CardPaymentCreator
+PaymentCreator <|-- WalletPaymentCreator
+PaymentCreator <|-- CashPaymentCreator
+
+PaymentProcessor <|.. CardProcessor
+PaymentProcessor <|.. WalletProcessor
+PaymentProcessor <|.. CashOnPickupProcessor
+
+PaymentCreator ..> PaymentProcessor : factory method\ncreates
+CardPaymentCreator ..> CardProcessor : creates
+WalletPaymentCreator ..> WalletProcessor : creates
+CashPaymentCreator ..> CashOnPickupProcessor : creates
+
+class PaymentCreatorRegistry {
+    - creators : Map<PaymentMethod, PaymentCreator>
+    + creatorFor(method : PaymentMethod) : PaymentCreator
+}
+
+PaymentCreatorRegistry o-- "*" PaymentCreator
+
+note bottom of PaymentCreatorRegistry
+  Adding a payment method means adding one creator and
+  one processor, and registering the creator. Existing
+  classes are not edited. An unknown method is rejected.
+end note
+
+' =====================================================
+' DOMAIN AND PERSISTENCE
+' =====================================================
+
+class Payment {
+    - paymentId : String
+    - orderId : String <<unique>>
+    - amount : BigDecimal
+    - method : PaymentMethod
+    - status : PaymentStatus
+    - createdAt : Instant
+}
+
+enum PaymentMethod {
+    CARD
+    WALLET
+    CASH_ON_PICKUP
+}
+
+enum PaymentStatus {
+    SUCCEEDED
+    FAILED
+    REFUNDED
+}
+
+class PaymentRequest {
+    - orderId : String
+    - amount : BigDecimal
+    - method : PaymentMethod
+    - cardToken : String
+}
+
+class PaymentResult {
+    - success : boolean
+    - reason : String
+}
+
+Payment --> PaymentMethod
+Payment --> PaymentStatus
+PaymentCreator ..> PaymentRequest
+PaymentCreator ..> PaymentResult
+
+interface PaymentRepository {
+    + save(payment : Payment)
+    + findByOrderId(orderId : String) : Payment
+}
+
+class JpaPaymentRepository
+PaymentRepository <|.. JpaPaymentRepository
+
+interface EventPublisher {
+    + publish(routingKey : String, event : Object)
+}
+
+class RabbitEventPublisher
+EventPublisher <|.. RabbitEventPublisher
+
+note bottom of PaymentService
+  Idempotent consumer: process() first looks up the payment by order id,
+  so a duplicate order.placed message charges the customer only once.
+  Consumes: order.placed, kitchen.rejected, kitchen.cancel_confirmed.
+  Publishes: payment.succeeded, payment.failed, payment.refunded.
+end note
+
+@enduml

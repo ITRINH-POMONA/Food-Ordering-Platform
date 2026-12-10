@@ -1,0 +1,65 @@
+@startuml
+title Architecture - RabbitMQ Message Topology
+
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "Publishers" {
+    component "Order Service" as OSP
+    component "Payment Service" as PSP
+    component "Kitchen Service" as KSP
+}
+
+rectangle "food.events\n(topic exchange, durable)" as EX
+
+package "Queues (one per consumer)" {
+    queue "order-service.queue" as QO
+    queue "payment-service.queue" as QP
+    queue "kitchen-service.queue" as QK
+}
+
+package "Consumers" {
+    component "Order Service" as OSC
+    component "Payment Service" as PSC
+    component "Kitchen Service" as KSC
+}
+
+package "Failed messages" {
+    rectangle "food.dlx\n(dead-letter exchange)" as DLX
+    queue "food.dead-letter\n(inspect failed messages)" as DLQ
+}
+
+' ---------- Publishers to the exchange ----------
+OSP --> EX : order.placed\norder.paid\norder.cancel_requested
+PSP --> EX : payment.succeeded\npayment.failed\npayment.refunded
+KSP --> EX : kitchen.preparing\nkitchen.ready\nkitchen.rejected\nkitchen.cancel_confirmed\nkitchen.cancel_refused
+
+' ---------- Bindings (routing keys) ----------
+EX --> QO : payment.succeeded, payment.failed,\npayment.refunded, kitchen.preparing,\nkitchen.ready, kitchen.rejected,\nkitchen.cancel_confirmed,\nkitchen.cancel_refused
+EX --> QP : order.placed, kitchen.rejected,\nkitchen.cancel_confirmed
+EX --> QK : order.paid,\norder.cancel_requested
+
+' ---------- Queues to consumers ----------
+QO --> OSC
+QP --> PSC
+QK --> KSC
+
+' ---------- Dead letters ----------
+QO ..> DLX : rejected after retries
+QP ..> DLX
+QK ..> DLX
+DLX --> DLQ
+
+note bottom of EX
+  Each service has its own queue, so a service that is down only
+  delays its own messages. Messages are persistent and consumers
+  acknowledge after processing (at-least-once delivery), so consumers
+  must be idempotent. The order ID is the correlation ID on every message.
+  The publisher and consumer boxes for a service are the same service,
+  drawn twice to keep the flow readable.
+  order.paid and order.cancel_requested share the kitchen queue, so the
+  kitchen sees them in the order they were published.
+end note
+
+@enduml

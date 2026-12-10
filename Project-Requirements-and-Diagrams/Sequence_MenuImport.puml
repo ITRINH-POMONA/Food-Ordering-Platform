@@ -1,0 +1,45 @@
+@startuml
+title Sequence - Import Meals from TheMealDB (public API through the Adapter)
+
+skinparam shadowing false
+autonumber
+
+actor "Kitchen Staff" as Staff
+participant MenuController
+participant MenuService
+participant "MealDbAdapter\n(MenuSource)" as Adapter
+participant MealDbClient
+participant "TheMealDB\n(public API)" as MealDB
+participant PriceRule
+participant MenuItemRepository
+
+Staff -> MenuController : POST /api/menu/import\n{query: "chicken"}
+MenuController -> MenuService : importMeals(query)
+MenuService -> Adapter : search(query)
+Adapter -> MealDbClient : searchByName(query)
+MealDbClient -> MealDB : GET /api/json/v1/1/search.php?s=chicken
+
+alt TheMealDB is reachable
+    MealDB --> MealDbClient : JSON {meals: [ ... ]} or {meals: null}
+    MealDbClient --> Adapter : MealDbMeal list
+    Adapter -> Adapter : map MealDbMeal -> MenuItem\n(name, category, area, image)\nno external field names leave the adapter
+    Adapter --> MenuService : List<MenuItem>
+    loop each item
+        MenuService -> PriceRule : priceFor(category)
+        PriceRule --> MenuService : price
+        MenuService -> MenuItemRepository : save or update by TheMealDB id
+    end
+    MenuService --> MenuController : number imported
+    MenuController --> Staff : 200 OK {imported: n}
+else TheMealDB is unreachable or times out
+    MealDbClient --> Adapter : timeout or error
+    Adapter --> MenuService : MealDbUnavailableException
+    MenuService --> MenuController : error
+    MenuController --> Staff : 503 Service Unavailable\n"external menu source is unavailable"
+    note right of MenuItemRepository
+      Items imported earlier are unaffected, so
+      GET /api/menu keeps serving the stored menu.
+    end note
+end
+
+@enduml

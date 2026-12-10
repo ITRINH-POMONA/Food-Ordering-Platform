@@ -1,0 +1,182 @@
+@startuml
+title Class Diagram - Order Service, Request Handling (Facade, Command, Chain of Responsibility, Strategy)
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+' =====================================================
+' API
+' =====================================================
+
+class OrderController {
+    + placeOrder(request : PlaceOrderRequest) : OrderResponse
+    + getOrder(orderId : String) : OrderResponse
+    + listOrders(customerId : String) : List<OrderResponse>
+    + cancelOrder(orderId : String) : OrderResponse
+}
+
+' =====================================================
+' FACADE
+' =====================================================
+
+class OrderFacade <<Facade>> {
+    + placeOrder(request : PlaceOrderRequest) : Order
+    + cancelOrder(orderId : String) : Order
+}
+
+OrderController --> OrderFacade : place, cancel
+OrderController --> OrderRepository : view orders (reads)
+
+' =====================================================
+' COMMAND
+' =====================================================
+
+interface OrderCommand <<Command>> {
+    + execute() : Order
+}
+
+class PlaceOrderCommand {
+    - order : Order
+    + execute() : Order
+}
+
+class CancelOrderCommand {
+    - orderId : String
+    + execute() : Order
+}
+
+OrderCommand <|.. PlaceOrderCommand
+OrderCommand <|.. CancelOrderCommand
+OrderFacade ..> PlaceOrderCommand : creates and runs
+OrderFacade ..> CancelOrderCommand : creates and runs
+PlaceOrderCommand --> OrderRepository
+PlaceOrderCommand --> EventPublisher
+CancelOrderCommand --> OrderRepository
+CancelOrderCommand --> EventPublisher
+
+' =====================================================
+' CHAIN OF RESPONSIBILITY (validation)
+' =====================================================
+
+class OrderContext {
+    - request : PlaceOrderRequest
+    - resolvedItems : List<MenuItemDto>
+}
+
+class ValidationResult {
+    - valid : boolean
+    - reason : String
+}
+
+abstract class OrderValidator <<Handler>> {
+    - next : OrderValidator
+    + setNext(next : OrderValidator) : OrderValidator
+    + validate(ctx : OrderContext) : ValidationResult
+    # {abstract} check(ctx : OrderContext) : ValidationResult
+}
+
+class CustomerDetailsValidator
+class ItemsValidator
+class AvailabilityValidator
+class OrderLimitValidator
+
+OrderValidator <|-- CustomerDetailsValidator
+OrderValidator <|-- ItemsValidator
+OrderValidator <|-- AvailabilityValidator
+OrderValidator <|-- OrderLimitValidator
+OrderValidator o-- OrderValidator : next
+OrderFacade --> OrderValidator : head of chain
+OrderValidator ..> OrderContext
+OrderValidator ..> ValidationResult
+
+note bottom of ItemsValidator
+  Quantity from 1 to 10, at least one item.
+end note
+
+note bottom of OrderLimitValidator
+  Total must not exceed $200.
+end note
+
+interface MenuClient {
+    + getItem(menuItemId : String) : MenuItemDto
+}
+
+class RestMenuClient
+
+class MenuItemDto {
+    - id : String
+    - name : String
+    - price : BigDecimal
+    - available : boolean
+}
+
+MenuClient <|.. RestMenuClient
+AvailabilityValidator --> MenuClient : checks items
+MenuClient ..> MenuItemDto
+
+' =====================================================
+' STRATEGY (discounts)
+' =====================================================
+
+interface DiscountStrategy <<Strategy>> {
+    + appliesTo(ctx : OrderContext) : boolean
+    + discountFor(subtotal : BigDecimal, ctx : OrderContext) : BigDecimal
+}
+
+class NoDiscount
+class PromoCodeDiscount
+class BulkOrderDiscount
+
+DiscountStrategy <|.. NoDiscount
+DiscountStrategy <|.. PromoCodeDiscount
+DiscountStrategy <|.. BulkOrderDiscount
+
+class DiscountSelector {
+    - strategies : List<DiscountStrategy>
+    + bestDiscount(ctx : OrderContext) : BigDecimal
+}
+
+DiscountSelector o-- "*" DiscountStrategy
+OrderFacade --> DiscountSelector
+
+note bottom of PromoCodeDiscount
+  WELCOME10 gives 10% off.
+end note
+
+note bottom of BulkOrderDiscount
+  5 or more items gives 5% off. The largest
+  single discount is applied; they do not stack.
+end note
+
+' =====================================================
+' PERSISTENCE AND MESSAGING
+' =====================================================
+
+class Order <<see lifecycle diagram>>
+
+OrderFacade ..> Order : builds
+OrderRepository ..> Order
+
+interface OrderRepository {
+    + save(order : Order)
+    + findById(orderId : String) : Order
+    + findByCustomerId(customerId : String) : List<Order>
+}
+
+class JpaOrderRepository
+OrderRepository <|.. JpaOrderRepository
+
+interface EventPublisher {
+    + publish(routingKey : String, event : Object)
+}
+
+class RabbitEventPublisher
+EventPublisher <|.. RabbitEventPublisher
+
+note bottom of EventPublisher
+  Publishes order.placed and order.cancel_requested.
+end note
+
+@enduml

@@ -1,0 +1,49 @@
+@startuml
+title Sequence - Kitchen Rejection (compensation: cancel the order and refund)
+
+skinparam shadowing false
+autonumber
+
+actor "Kitchen Staff" as Staff
+participant "Kitchen Service" as KS
+queue RabbitMQ as MQ
+participant "Order Service" as OS
+participant "Payment Service" as PS
+actor Customer
+
+note over KS
+  The order is already PAID and the payment has succeeded.
+end note
+
+alt staff reject the ticket
+    Staff -> KS : POST /api/tickets/{id}/reject {reason}
+    KS -> KS : RejectTicketCommand\nQUEUED -> REJECTED
+else ticket limit reached when the ticket is created
+    MQ -> KS : order.paid
+    KS -> KS : active tickets at the limit,\nreject instead of creating a ticket
+end
+
+KS -> MQ : kitchen.rejected
+
+par Order Service
+    MQ -> OS : kitchen.rejected
+    OS -> OS : PaidState -> CancelledState\nreason KITCHEN_REJECTED
+else Payment Service
+    MQ -> PS : kitchen.rejected
+    PS -> PS : refund through the payment's processor
+    PS -> PS : save payment as REFUNDED
+    PS -> MQ : payment.refunded
+    MQ -> OS : payment.refunded
+    OS -> OS : record the refund in the status history
+end
+
+Customer -> OS : GET /api/orders/{id}
+OS --> Customer : status CANCELLED\nreason KITCHEN_REJECTED, refund recorded
+
+note over OS
+  The kitchen only hears about an order after the Order Service has
+  marked it PAID, so kitchen.rejected always reaches a PAID order (or
+  one waiting on a cancellation, which also ends as CANCELLED).
+end note
+
+@enduml

@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Demo - failure: invalid-order" type="Application" factoryName="Application" folderName="Demo">
+    <option name="MAIN_CLASS_NAME" value="com.foodordering.demo.FailurePathsDemo" />
+    <module name="demo" />
+    <option name="PROGRAM_PARAMETERS" value="invalid-order" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/demo" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

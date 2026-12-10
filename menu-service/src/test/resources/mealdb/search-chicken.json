@@ -1,0 +1,5 @@
+{"meals":[
+ {"idMeal":"52795","strMeal":"Chicken Handi","strDrinkAlternate":null,"strCategory":"Chicken","strArea":"Indian","strInstructions":"Take a large pot...","strMealThumb":"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg","strTags":null,"strYoutube":"https://www.youtube.com/watch?v=IO0issT0Rmc","strIngredient1":"Chicken","strMeasure1":"1.2 kg"},
+ {"idMeal":"52796","strMeal":"Chicken Alfredo Primavera","strDrinkAlternate":null,"strCategory":"Chicken","strArea":"Italian","strInstructions":"Heat 1 tablespoon...","strMealThumb":"https://www.themealdb.com/images/media/meals/syqypv1486981727.jpg","strTags":"Pasta,Meat,Dairy"},
+ {"idMeal":"52934","strMeal":"Chicken Basquaise","strDrinkAlternate":null,"strCategory":"Chicken","strArea":"French","strMealThumb":"https://www.themealdb.com/images/media/meals/wruvqv1511880994.jpg"}
+]}

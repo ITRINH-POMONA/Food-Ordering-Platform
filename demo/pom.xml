@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      A console demo that walks one order through the happy path against the
+      running system and prints each step. It uses only the public REST APIs.
+        mvn -q -pl demo exec:java                                   (happy path)
+        mvn -q -pl demo exec:java -Dexec.mainClass=com.foodordering.demo.FailurePathsDemo
+    -->
+    <parent>
+        <groupId>com.foodordering</groupId>
+        <artifactId>food-ordering-platform</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>demo</artifactId>
+    <name>Happy path demo</name>
+
+    <properties>
+        <!-- Override on the command line to run another demo:
+             -Dexec.mainClass=com.foodordering.demo.FailurePathsDemo -->
+        <exec.mainClass>com.foodordering.demo.HappyPathDemo</exec.mainClass>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

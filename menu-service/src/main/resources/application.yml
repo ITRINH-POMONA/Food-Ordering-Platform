@@ -1,0 +1,50 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: menu-service
+  # NFR-11: credentials come only from environment variables.
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:menu_db}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+# FR-25: health endpoint at /actuator/health
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+# NFR-6: every log line carries the order id (put in the MDC as "orderId").
+logging:
+  pattern:
+    level: "%5p [menu-service,orderId=%X{orderId:-}]"
+
+mealdb:
+  base-url: ${MEALDB_BASE_URL:https://www.themealdb.com/api/json/v1}
+  api-key: ${MEALDB_API_KEY:1}
+  timeout: 5s
+  # Requests go to base-url + "/" + api-key (TheMealDB puts the key in the path).
+pricing:
+  default-price: 12.00
+  categories:
+    Beef: 15.00
+    Chicken: 13.00
+    Seafood: 17.00
+    Vegetarian: 11.00
+    Vegan: 11.00
+    Dessert: 7.00
+    Pasta: 12.50

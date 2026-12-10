@@ -1,0 +1,5 @@
+{"meals":[
+ {"idMeal":"60001","strMeal":"Mystery Stew","strCategory":null,"strArea":null,"strMealThumb":null},
+ {"idMeal":null,"strMeal":"No Id Dish","strCategory":"Beef"},
+ {"idMeal":"60003","strMeal":"","strCategory":"Beef"}
+]}

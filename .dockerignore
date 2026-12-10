@@ -1,0 +1,7 @@
+# Keep the build context small: no build output, IDE files or secrets.
+**/target/
+.git/
+.idea/
+*.iml
+.vscode/
+.env

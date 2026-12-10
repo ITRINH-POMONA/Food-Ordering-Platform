@@ -1,0 +1,20 @@
+# Overlay for the acceptance tests: replaces TheMealDB with a WireMock container
+# that plays back recorded responses, so the tests need no internet (NFR-9) and
+# AT-10 can simulate an outage by stopping it.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+#   mvn -pl acceptance-tests -Pacceptance verify
+services:
+  mealdb-stub:
+    image: docker.io/wiremock/wiremock:3.13.2
+    volumes:
+      - ./docker/mealdb-stub:/home/wiremock:ro,z
+    networks: [food-net]
+
+  menu-service:
+    environment:
+      MEALDB_BASE_URL: http://mealdb-stub:8080
+      MEALDB_API_KEY: "1"
+    depends_on:
+      mealdb-stub:
+        condition: service_started

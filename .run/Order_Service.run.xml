@@ -1,0 +1,21 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Order Service" type="Application" factoryName="Application" folderName="Services">
+    <option name="MAIN_CLASS_NAME" value="com.foodordering.order.OrderServiceApplication" />
+    <module name="order-service" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/order-service" />
+    <envs>
+      <env name="DB_HOST" value="localhost" />
+      <env name="DB_PORT" value="5432" />
+      <env name="DB_USER" value="food" />
+      <env name="DB_PASSWORD" value="change-me" />
+      <env name="RABBITMQ_HOST" value="localhost" />
+      <env name="RABBITMQ_PORT" value="5672" />
+      <env name="RABBITMQ_USER" value="food" />
+      <env name="RABBITMQ_PASSWORD" value="change-me" />
+      <env name="MENU_SERVICE_URL" value="http://localhost:8081" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

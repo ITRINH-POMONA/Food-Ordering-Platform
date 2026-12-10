@@ -1,0 +1,116 @@
+# NFR-8: the whole system starts with "docker compose up --build".
+# A-7: one container per service, one PostgreSQL with a database per service,
+# one RabbitMQ. Ports match Deployment.puml. Copy .env.example to .env first.
+name: food-ordering-platform
+
+x-service-env: &service-env
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:?set DB_USER in .env}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+
+x-depends: &depends
+  postgres:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro,z
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [food-net]
+
+  rabbitmq:
+    image: docker.io/library/rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # management page (NFR-6)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # No named volume for /var/lib/rabbitmq: under rootless Podman the volume's
+    # ownership made the Erlang cookie unreadable (eacces) and RabbitMQ would not boot.
+    # Queue data still survives a container stop/start (AT-8); it is reset on `down`.
+    networks: [food-net]
+
+  menu-service:
+    build:
+      context: .
+      dockerfile: menu-service/Dockerfile
+    environment:
+      <<: *service-env
+      DB_NAME: menu_db
+      MEALDB_API_KEY: ${MEALDB_API_KEY:-1}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    networks: [food-net]
+
+  order-service:
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    environment:
+      <<: *service-env
+      DB_NAME: order_db
+      MENU_SERVICE_URL: http://menu-service:8081
+    depends_on: *depends
+    ports:
+      - "8082:8082"
+    networks: [food-net]
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    environment:
+      <<: *service-env
+      DB_NAME: payment_db
+    depends_on: *depends
+    ports:
+      - "8083:8083"
+    networks: [food-net]
+
+  kitchen-service:
+    build:
+      context: .
+      dockerfile: kitchen-service/Dockerfile
+    environment:
+      <<: *service-env
+      DB_NAME: kitchen_db
+      KITCHEN_TICKET_LIMIT: ${KITCHEN_TICKET_LIMIT:-10}
+    depends_on: *depends
+    ports:
+      - "8084:8084"
+    networks: [food-net]
+
+networks:
+  food-net:
+
+volumes:
+  pgdata:

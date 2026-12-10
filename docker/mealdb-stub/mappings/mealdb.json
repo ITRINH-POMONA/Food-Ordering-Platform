@@ -1,0 +1,19 @@
+{
+  "mappings": [
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/1/search.php", "queryParameters": { "s": { "equalTo": "chicken" } } },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "search-chicken.json" }
+    },
+    {
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/1/filter.php", "queryParameters": { "c": { "equalTo": "Seafood" } } },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "filter-seafood.json" }
+    },
+    {
+      "priority": 9,
+      "request": { "method": "GET", "urlPathPattern": "/1/(search|filter)\\.php" },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "search-none.json" }
+    }
+  ]
+}

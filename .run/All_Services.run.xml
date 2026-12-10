@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="All Services" type="CompoundRunConfigurationType" folderName="Services">
+    <toRun name="Menu Service" type="Application" />
+    <toRun name="Order Service" type="Application" />
+    <toRun name="Payment Service" type="Application" />
+    <toRun name="Kitchen Service" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

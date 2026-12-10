@@ -1,0 +1,17 @@
+# Used by tests that start a Spring context: in-memory H2, no broker,
+# no internet (NFR-9).
+spring:
+  datasource:
+    url: jdbc:h2:mem:kitchen_db;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  rabbitmq:
+    username: guest
+    password: guest
+    listener:
+      simple:
+        auto-startup: false

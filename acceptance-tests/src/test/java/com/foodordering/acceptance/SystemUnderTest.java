@@ -186,6 +186,31 @@ final class SystemUnderTest {
 
     // ---------- docker compose ----------
 
+    /**
+     * The acceptance tests need the TheMealDB stub from docker-compose.test.yml: AT-1 counts the
+     * recorded meals and AT-10 stops the stub. Against the real TheMealDB they fail in confusing
+     * ways, so check this first and say how to start the right setup.
+     */
+    static void requireTestOverlay() {
+        String url = composeOutput("exec", "-T", "menu-service", "printenv", "MEALDB_BASE_URL").trim();
+        if (!url.contains("mealdb-stub")) {
+            throw new IllegalStateException("""
+
+                    The system is not running with the test overlay, so the Menu Service is using the real
+                    TheMealDB (MEALDB_BASE_URL=%s). The acceptance tests need the recorded stub.
+                    Start the test setup from the project folder, then run the tests again:
+
+                        ./acceptance-stack.sh up
+
+                    (or: ./compose.sh -f docker-compose.yml -f docker-compose.test.yml down -v
+                         ./compose.sh -f docker-compose.yml -f docker-compose.test.yml up -d --build)
+                    """.formatted(url.isEmpty() ? "not set" : url));
+        }
+        // A run stopped in the middle of AT-10 can leave the stub stopped.
+        compose("start", "mealdb-stub");
+    }
+
+
     static void compose(String... args) {
         List<String> cmd = new ArrayList<>(List.of(COMPOSE.split(" ")));
         cmd.addAll(List.of("-f", "docker-compose.yml", "-f", "docker-compose.test.yml"));

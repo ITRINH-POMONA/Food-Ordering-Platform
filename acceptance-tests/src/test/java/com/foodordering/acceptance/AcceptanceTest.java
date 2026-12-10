@@ -36,6 +36,7 @@ class AcceptanceTest {
 
     @BeforeAll
     static void systemIsUp() {
+        requireTestOverlay();
         for (String url : List.of(MENU, ORDER, PAYMENT, KITCHEN)) {
             awaitHealthy(url);
         }

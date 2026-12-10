@@ -155,7 +155,8 @@ Community and Ultimate editions both work.
    | Tests > Maven - tests for one requirement | `mvn verify -Dgroups=FR-7` across all services. Edit `FR-7` to pick another ID. |
    | Demo > Demo - happy path | Runs the happy path demo (see "See the saga in action") |
    | Demo > Demo - failure paths (all) / failure: <scenario> | Runs the non-happy paths, all or one at a time |
-   | Tests > Maven - acceptance tests | AT-1 to AT-10. The whole system must be running in Docker first (see Acceptance tests below). |
+   | Tests > Start system for acceptance tests | Runs `./acceptance-stack.sh up`: a fresh start of the system with the TheMealDB stub |
+   | Tests > Maven - acceptance tests | AT-1 to AT-10. Run "Start system for acceptance tests" first (see Acceptance tests below). |
 
    You can also click the green arrow next to any test class or method to run it directly.
 
@@ -213,12 +214,15 @@ They cover method correctness for every pattern in the design (State, Chain of R
 
 These tests run against the whole system and use only the public REST APIs, the RabbitMQ management API and `docker compose`:
 
+They need the system started **with the test overlay** (`docker-compose.test.yml`), which swaps the real TheMealDB for a stub with recorded meals. A plain `./compose.sh up` is not enough: AT-1 would import the real TheMealDB's meals and AT-10 would have no stub to stop. If the overlay is missing, the tests stop at once and say how to start it.
+
 ```bash
-cp .env.example .env
-docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
-mvn -pl acceptance-tests -Pacceptance verify
-docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
+./acceptance-stack.sh up                      # fresh start of the test setup (Docker or Podman), waits until all services are UP
+mvn -pl acceptance-tests -Pacceptance verify  # or in IntelliJ: Tests > Maven - acceptance tests
+./acceptance-stack.sh down                    # stop it and remove its data
 ```
+
+In IntelliJ, run **Tests > Start system for acceptance tests** first, then **Tests > Maven - acceptance tests**. `./acceptance-stack.sh up` removes this stack's containers and data before it starts, so menu items from an earlier run against the real TheMealDB can't affect the tests. `./acceptance-stack.sh test` does both steps when Maven is on your PATH.
 
 The test overlay serves TheMealDB from recorded responses, so no internet is needed. AT-8 stops and restarts the Kitchen Service, and AT-10 stops the TheMealDB stub, so run these tests on a machine where they may control Docker.
 

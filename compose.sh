@@ -12,6 +12,16 @@ if [ ! -f .env ]; then
   echo "Created .env from .env.example (edit the passwords if you like)."
 fi
 
+# Add any setting that .env.example gained since .env was created.
+while IFS= read -r line; do
+  case "$line" in ''|'#'*) continue ;; esac
+  key="${line%%=*}"
+  if ! grep -q "^${key}=" .env; then
+    echo "$line" >> .env
+    echo "Added ${key} to .env from .env.example."
+  fi
+done < .env.example
+
 # Podman's API socket, used when Docker Compose drives Podman.
 use_podman_socket() {
   systemctl --user enable --now podman.socket >/dev/null 2>&1 || true

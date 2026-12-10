@@ -40,7 +40,7 @@ curl -fL -o ~/.local/bin/docker-compose \
 chmod +x ~/.local/bin/docker-compose
 ```
 
-Then run `./compose.sh up --build`. If an earlier run failed with `.erlang.cookie: eacces`, run `./compose.sh down -v` once first to remove the old RabbitMQ volume. The script turns on Podman's API socket (`systemctl --user enable --now podman.socket`) and points Docker Compose at it, so the containers run under rootless Podman.
+Then run `./compose.sh up --build`. If an earlier run failed with `.erlang.cookie: eacces`, run `./compose.sh down -v` once first to remove the old RabbitMQ volume. RabbitMQ now keeps its data in memory and takes its Erlang cookie from `RABBITMQ_ERLANG_COOKIE` in `.env`, which `compose.sh` adds for you if it is missing. The script turns on Podman's API socket (`systemctl --user enable --now podman.socket`) and points Docker Compose at it, so the containers run under rootless Podman.
 
 The acceptance tests also find Podman on their own when AT-8 and AT-10 stop and start containers. To force a tool, pass `-Dcompose.command="podman compose"`.
 

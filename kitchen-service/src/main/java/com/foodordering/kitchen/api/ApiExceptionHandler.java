@@ -8,23 +8,21 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.util.Map;
-
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
     @ExceptionHandler(TicketNotFoundException.class)
-    public ResponseEntity<Map<String, String>> notFound(TicketNotFoundException e) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("reason", e.getMessage()));
+    public ResponseEntity<ErrorResponse> notFound(TicketNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(e.getMessage()));
     }
 
     @ExceptionHandler(IllegalTicketTransitionException.class)
-    public ResponseEntity<Map<String, String>> conflict(IllegalTicketTransitionException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("reason", e.getMessage()));
+    public ResponseEntity<ErrorResponse> conflict(IllegalTicketTransitionException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Map<String, String>> badInput(MethodArgumentTypeMismatchException e) {
-        return ResponseEntity.badRequest().body(Map.of("reason", "Invalid value for " + e.getName()));
+    public ResponseEntity<ErrorResponse> badInput(MethodArgumentTypeMismatchException e) {
+        return ResponseEntity.badRequest().body(new ErrorResponse("Invalid value for " + e.getName()));
     }
 }

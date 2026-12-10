@@ -151,7 +151,7 @@ Community and Ultimate editions both work.
    | Services > All Services | Starts all four at once |
    | Tests > JUnit - <service> tests | All JUnit 5 tests of one service, in the IDE test runner |
    | Tests > JUnit - Order Service tests by requirement tag | Tests tagged with one ID (FR-7 by default). Edit the configuration to change the tag or module. |
-   | Tests > Maven - all unit tests | `mvn clean verify` across every service (225 tests) |
+   | Tests > Maven - all unit tests | `mvn clean verify` across every service (228 tests) |
    | Tests > Maven - tests for one requirement | `mvn verify -Dgroups=FR-7` across all services. Edit `FR-7` to pick another ID. |
    | Demo > Demo - happy path | Runs the happy path demo (see "See the saga in action") |
    | Demo > Demo - failure paths (all) / failure: <scenario> | Runs the non-happy paths, all or one at a time |
@@ -177,6 +177,7 @@ docker/             Postgres init script, recorded TheMealDB responses for the t
 docker-compose.yml        the system (NFR-8)
 docker-compose.test.yml   overlay that swaps TheMealDB for a WireMock stub
 TRACEABILITY.md     every requirement ID and the tests that check it
+REFACTORING.md      what the refactor changed and why
 .run/               shared IntelliJ IDEA run configurations
 .editorconfig       code style (matches IntelliJ defaults)
 ```
@@ -187,7 +188,7 @@ Each service builds on its own with `mvn -pl <service> -am package`, and its Doc
 
 All tests use JUnit 5. A test that checks a system requirement carries the requirement's ID twice: as a JUnit tag (`@Tag("FR-7")`) and at the start of its display name (`"FR-7: ..."`). **[TRACEABILITY.md](TRACEABILITY.md) lists every FR, NFR and AT ID with the tests that cover it. All 47 IDs are covered.**
 
-### Unit and requirement tests (225 tests)
+### Unit and requirement tests (228 tests)
 
 ```bash
 mvn verify                       # all four services
@@ -235,15 +236,17 @@ These are choices the diagrams left open, or small changes made so a requirement
 8. **Cancelling an order still in PENDING_PAYMENT returns 409.** This follows the cancel-order sequence diagram, since FR-12 covers paid orders only.
 9. **All kitchen events share one shape** (`KitchenEvent`). The routing key says what happened. `ticketStatus` carries PREPARING or READY for `kitchen.cancel_refused`.
 10. **Rejected tickets are stored**, as REJECTED. That way a duplicate `order.paid` or a later cancel request for the same order is recognised and ignored.
-11. **Listeners read the raw message and dispatch on the routing key.** Only the publishing template uses the JSON converter, so no class name from a message header is ever trusted.
+11. **Listeners read the raw message and dispatch on the routing key.** Each listener has a small table from routing key to event type and handler, and a test checks that the table matches the queue's bindings. Only the publishing template uses the JSON converter, so no class name from a message header is ever trusted.
 12. **Saving and publishing are two steps.** This matches the note in `Sequence_PlaceOrder.puml`. A transactional outbox is the natural next step if you need them to be atomic.
 13. **Unknown or unprocessable messages** are retried 3 times (1s, 2s), then go to `food.dead-letter` (FR-26). An event that the order's state does not allow, such as a duplicate or a late event, is logged and acknowledged instead (NFR-5).
 
 Not built (MVP scope): the optional `AutoModeScheduler` from the Kitchen class diagram.
 
+14. **Some small classes repeat in the Order, Payment and Kitchen services** (`Correlation`, `EventPublisher`, `RabbitEventPublisher`, `RabbitConfig`). NFR-1 allows no shared code beyond the event and REST contracts, so each service keeps its own copy instead of using a shared library. See `REFACTORING.md`.
+
 ## Verification notes
 
-- The unit build (`mvn verify`, 225 tests) and the acceptance suite (17 tests) both pass. The acceptance suite ran against the system in Docker Compose with the test overlay.
+- The unit build (`mvn verify`, 228 tests) and the acceptance suite (17 tests) both pass. The acceptance suite ran against the system in Docker Compose with the test overlay.
 - The recorded TheMealDB responses (`menu-service/src/test/resources/mealdb`) were written by hand in TheMealDB's v1 JSON format, because TheMealDB was not reachable from the build environment. To record real ones, save `https://www.themealdb.com/api/json/v1/1/search.php?s=chicken` over `search-chicken.json`.
 - The multi-stage Dockerfiles have been test-built. The acceptance run itself used jars built on the host, because containers in the build environment could not reach Maven Central.
 - The project uses Spring Boot 3.5.16. Open-source support for 3.5 ended in mid-2026, and moving to 4.x is a small change if needed.

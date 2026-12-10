@@ -46,18 +46,25 @@ public class PaymentService {
             return existing.get();
         }
 
-        PaymentResult result;
-        try {
-            PaymentCreator creator = registry.creatorFor(event.paymentMethod());
-            result = creator.charge(new PaymentRequest(event.orderId(), event.amount(),
-                    event.paymentMethod(), event.cardToken()));
-        } catch (UnsupportedPaymentMethodException e) {
-            result = PaymentResult.declined(e.getMessage());
-        }
-
+        PaymentResult result = charge(event);
         Payment payment = repository.save(new Payment(event.orderId(), event.amount(), event.paymentMethod(),
                 result.success() ? PaymentStatus.SUCCEEDED : PaymentStatus.FAILED, result.reason()));
+        publishOutcome(event, payment, result);
+        return payment;
+    }
 
+    /** Strategy and Factory Method: the creator for the method charges it; an unknown method is a decline. */
+    private PaymentResult charge(OrderPlacedEvent event) {
+        try {
+            PaymentCreator creator = registry.creatorFor(event.paymentMethod());
+            return creator.charge(new PaymentRequest(event.orderId(), event.amount(),
+                    event.paymentMethod(), event.cardToken()));
+        } catch (UnsupportedPaymentMethodException e) {
+            return PaymentResult.declined(e.getMessage());
+        }
+    }
+
+    private void publishOutcome(OrderPlacedEvent event, Payment payment, PaymentResult result) {
         if (result.success()) {
             log.info("Payment of {} by {} succeeded", event.amount(), event.paymentMethod());
             publisher.publish(RoutingKeys.PAYMENT_SUCCEEDED, event.orderId(), new PaymentSucceededEvent(
@@ -67,7 +74,6 @@ public class PaymentService {
             publisher.publish(RoutingKeys.PAYMENT_FAILED, event.orderId(),
                     new PaymentFailedEvent(event.orderId(), result.reason(), Instant.now()));
         }
-        return payment;
     }
 
     /**

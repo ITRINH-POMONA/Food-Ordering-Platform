@@ -1,5 +1,6 @@
 package com.foodordering.kitchen.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.foodordering.contracts.messaging.Messaging;
 import com.foodordering.contracts.messaging.Messaging.RoutingKeys;
 import org.springframework.amqp.core.Binding;
@@ -11,9 +12,10 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.boot.autoconfigure.amqp.RabbitTemplateCustomizer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
 
 /**
  * Declares this service's part of the topology in Architecture_MessageTopology.puml:
@@ -25,6 +27,11 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitConfig {
 
     public static final String QUEUE = Messaging.Queues.KITCHEN;
+
+    /** The routing keys this service listens for (Architecture_MessageTopology.puml). */
+    public static final List<String> SUBSCRIBED_KEYS = List.of(
+            RoutingKeys.ORDER_PAID,
+            RoutingKeys.ORDER_CANCEL_REQUESTED);
 
     @Bean
     public TopicExchange foodEventsExchange() {
@@ -59,12 +66,9 @@ public class RabbitConfig {
 
     @Bean
     public Declarables serviceBindings(Queue serviceQueue, TopicExchange foodEventsExchange) {
-        Queue queue = serviceQueue;
-        TopicExchange exchange = foodEventsExchange;
-        return new Declarables(
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.ORDER_PAID),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.ORDER_CANCEL_REQUESTED)
-        );
+        return new Declarables(SUBSCRIBED_KEYS.stream()
+                .map(key -> BindingBuilder.bind(serviceQueue).to(foodEventsExchange).with(key))
+                .toList());
     }
 
     /**

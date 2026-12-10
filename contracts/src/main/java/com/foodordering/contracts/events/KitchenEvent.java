@@ -14,5 +14,5 @@ public record KitchenEvent(
         String ticketId,
         String ticketStatus,
         String reason,
-        Instant occurredAt) {
+        Instant occurredAt) implements OrderEvent {
 }

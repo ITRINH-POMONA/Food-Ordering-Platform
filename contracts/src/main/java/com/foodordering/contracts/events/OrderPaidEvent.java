@@ -8,5 +8,5 @@ public record OrderPaidEvent(
         String orderId,
         String customerId,
         List<OrderLine> items,
-        Instant occurredAt) {
+        Instant occurredAt) implements OrderEvent {
 }

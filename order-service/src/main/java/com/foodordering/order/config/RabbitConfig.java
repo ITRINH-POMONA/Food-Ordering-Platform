@@ -1,5 +1,6 @@
 package com.foodordering.order.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.foodordering.contracts.messaging.Messaging;
 import com.foodordering.contracts.messaging.Messaging.RoutingKeys;
 import org.springframework.amqp.core.Binding;
@@ -11,9 +12,10 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.boot.autoconfigure.amqp.RabbitTemplateCustomizer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
 
 /**
  * Declares this service's part of the topology in Architecture_MessageTopology.puml:
@@ -25,6 +27,17 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitConfig {
 
     public static final String QUEUE = Messaging.Queues.ORDER;
+
+    /** The routing keys this service listens for (Architecture_MessageTopology.puml). */
+    public static final List<String> SUBSCRIBED_KEYS = List.of(
+            RoutingKeys.PAYMENT_SUCCEEDED,
+            RoutingKeys.PAYMENT_FAILED,
+            RoutingKeys.PAYMENT_REFUNDED,
+            RoutingKeys.KITCHEN_PREPARING,
+            RoutingKeys.KITCHEN_READY,
+            RoutingKeys.KITCHEN_REJECTED,
+            RoutingKeys.KITCHEN_CANCEL_CONFIRMED,
+            RoutingKeys.KITCHEN_CANCEL_REFUSED);
 
     @Bean
     public TopicExchange foodEventsExchange() {
@@ -59,18 +72,9 @@ public class RabbitConfig {
 
     @Bean
     public Declarables serviceBindings(Queue serviceQueue, TopicExchange foodEventsExchange) {
-        Queue queue = serviceQueue;
-        TopicExchange exchange = foodEventsExchange;
-        return new Declarables(
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.PAYMENT_SUCCEEDED),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.PAYMENT_FAILED),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.PAYMENT_REFUNDED),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.KITCHEN_PREPARING),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.KITCHEN_READY),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.KITCHEN_REJECTED),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.KITCHEN_CANCEL_CONFIRMED),
-                BindingBuilder.bind(queue).to(exchange).with(RoutingKeys.KITCHEN_CANCEL_REFUSED)
-        );
+        return new Declarables(SUBSCRIBED_KEYS.stream()
+                .map(key -> BindingBuilder.bind(serviceQueue).to(foodEventsExchange).with(key))
+                .toList());
     }
 
     /**

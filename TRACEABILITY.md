@@ -31,7 +31,7 @@ Run the tests for one requirement with, for example: `mvn verify -Dgroups=FR-7`
 | FR-21 | `AcceptanceTest.at5KitchenRejection`<br>`PaymentEventListenerTest.refundsOnKitchenEvents`<br>`OrderEventListenerTest.kitchenRejected`<br>`OrderStateTest.kitchenRejectionReason`<br>`TicketCommandTest.reject`<br>`TicketTest.reject`<br>`KitchenServiceTest.rejectsUnavailableItem`<br>`KitchenServiceTest.rejectsAtLimit`<br>`KitchenServiceTest.finishedTicketsFreeCapacity` | acceptance-tests<br>kitchen-service<br>order-service<br>payment-service |
 | FR-22 | `AcceptanceTest.at6Cancellation`<br>`OrderEventListenerTest.cancelConfirmed`<br>`OrderEventListenerTest.cancelRefused`<br>`KitchenEventListenerTest.cancelRequested`<br>`TicketTest.cancel`<br>`KitchenServiceTest.cancelQueued`<br>`KitchenServiceTest.cancelRefusedWhenPreparing`<br>`KitchenServiceTest.cancelIgnoredWhenAlreadyFinal` | acceptance-tests<br>kitchen-service<br>order-service |
 | FR-23 | `AcceptanceTest.at2HappyPath`<br>`OrderEventListenerTest.happyPathHistory`<br>`TicketCommandTest.start`<br>`TicketCommandTest.ready`<br>`TicketCommandTest.reject`<br>`TicketCommandTest.illegalCommandPublishesNothing` | acceptance-tests<br>kitchen-service<br>order-service |
-| FR-24 | `RabbitConfigTest.bindings`<br>`RabbitConfigTest.bindings`<br>`OrderEventListenerTest.receiveDispatchesByRoutingKey`<br>`RabbitConfigTest.bindings` | kitchen-service<br>order-service<br>payment-service |
+| FR-24 | `RabbitConfigTest.bindings`<br>`PaymentEventListenerTest.handlesEveryBoundRoutingKey`<br>`RabbitConfigTest.bindings`<br>`OrderEventListenerTest.receiveDispatchesByRoutingKey`<br>`OrderEventListenerTest.handlesEveryBoundRoutingKey`<br>`RabbitConfigTest.bindings`<br>`KitchenEventListenerTest.handlesEveryBoundRoutingKey` | kitchen-service<br>order-service<br>payment-service |
 | FR-25 | `HealthEndpointTest.healthEndpointReportsUp`<br>`AcceptanceTest.healthEndpoints`<br>`HealthEndpointTest.healthEndpointReportsUp`<br>`HealthEndpointTest.healthEndpointReportsUp`<br>`HealthEndpointTest.healthEndpointReportsUp` | acceptance-tests<br>kitchen-service<br>menu-service<br>order-service<br>payment-service |
 | FR-26 | `AcceptanceTest.deadLetterQueue`<br>`RabbitConfigTest.deadLettering`<br>`RabbitConfigTest.deadLettering`<br>`OrderEventListenerTest.unknownOrderThrows`<br>`RabbitConfigTest.deadLettering` | acceptance-tests<br>kitchen-service<br>order-service<br>payment-service |
 | NFR-1 | `ArchitectureRulesTest.noOtherServiceCode`<br>`ArchitectureRulesTest.noOtherServiceCode`<br>`ArchitectureRulesTest.noOtherServiceCode`<br>`ArchitectureRulesTest.noOtherServiceCode` | kitchen-service<br>menu-service<br>order-service<br>payment-service |
@@ -244,7 +244,10 @@ Run the tests for one requirement with, for example: `mvn verify -Dgroups=FR-7`
 
 ### FR-24
 - `payment-service` RabbitConfigTest.bindings: FR-24: the Payment Service receives state changes only as events bound from food.events
+- `payment-service` PaymentEventListenerTest.handlesEveryBoundRoutingKey: FR-24: the Payment Service handles exactly the routing keys its queue is bound to
 - `order-service` OrderEventListenerTest.receiveDispatchesByRoutingKey: FR-24: a JSON message from RabbitMQ is dispatched by its routing key
+- `order-service` OrderEventListenerTest.handlesEveryBoundRoutingKey: FR-24: the Order Service handles exactly the routing keys its queue is bound to
+- `kitchen-service` KitchenEventListenerTest.handlesEveryBoundRoutingKey: FR-24: the Kitchen Service handles exactly the routing keys its queue is bound to
 
 ### FR-25
 - `menu-service` HealthEndpointTest.healthEndpointReportsUp: FR-25: Menu Service exposes a health endpoint that reports UP

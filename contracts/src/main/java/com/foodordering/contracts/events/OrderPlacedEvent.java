@@ -15,5 +15,5 @@ public record OrderPlacedEvent(
         BigDecimal amount,
         String paymentMethod,
         String cardToken,
-        Instant occurredAt) {
+        Instant occurredAt) implements OrderEvent {
 }

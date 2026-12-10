@@ -18,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -58,20 +57,22 @@ public class OrderFacade {
             throw new InvalidOrderException(result.reason());
         }
 
-        BigDecimal subtotal = ctx.subtotal();
-        BigDecimal discount = discountSelector.bestDiscount(ctx);
-        List<OrderItem> items = request.items().stream().map(line -> {
-            MenuItemDto menuItem = ctx.resolvedItem(line.menuItemId());
-            return new OrderItem(menuItem.id(), menuItem.name(), menuItem.price(), line.quantity());
-        }).toList();
-
         Order order = new Order(request.customerId().trim(), request.customerName(),
-                request.paymentMethod().trim().toUpperCase(), request.promoCode(), items, subtotal, discount);
+                request.paymentMethod().trim().toUpperCase(), request.promoCode(),
+                orderItems(ctx), ctx.subtotal(), discountSelector.bestDiscount(ctx));
         try (Correlation ignored = Correlation.of(order.getOrderId())) {
             Order saved = new PlaceOrderCommand(order, request.cardToken(), repository, publisher).execute();
             log.info("Order placed: total {} (discount {})", saved.getTotal(), saved.getDiscount());
             return saved;
         }
+    }
+
+    /** Copies name and price from the menu at order time, so later menu changes do not alter the order. */
+    private static List<OrderItem> orderItems(OrderContext ctx) {
+        return ctx.getRequest().items().stream().map(line -> {
+            MenuItemDto menuItem = ctx.resolvedItem(line.menuItemId());
+            return new OrderItem(menuItem.id(), menuItem.name(), menuItem.price(), line.quantity());
+        }).toList();
     }
 
     /** FR-12: request cancellation of a paid order. */

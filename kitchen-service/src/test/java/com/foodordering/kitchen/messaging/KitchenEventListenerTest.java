@@ -1,5 +1,6 @@
 package com.foodordering.kitchen.messaging;
 
+import com.foodordering.kitchen.config.RabbitConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.foodordering.contracts.events.OrderCancelRequestedEvent;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -50,5 +52,12 @@ class KitchenEventListenerTest {
         listener.receive(message(RoutingKeys.ORDER_CANCEL_REQUESTED,
                 new OrderCancelRequestedEvent("o1", Instant.now())));
         verify(service).handleCancelRequest("o1");
+    }
+
+    @Test
+    @Tag("FR-24")
+    @DisplayName("FR-24: the Kitchen Service handles exactly the routing keys its queue is bound to")
+    void handlesEveryBoundRoutingKey() {
+        assertThat(listener.routingKeys()).containsExactlyInAnyOrderElementsOf(RabbitConfig.SUBSCRIBED_KEYS);
     }
 }

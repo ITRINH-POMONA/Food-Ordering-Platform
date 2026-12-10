@@ -1,7 +1,6 @@
 package com.foodordering.kitchen.domain;
 
 import com.foodordering.contracts.events.KitchenEvent;
-import com.foodordering.contracts.events.OrderLine;
 import com.foodordering.contracts.events.OrderPaidEvent;
 import com.foodordering.contracts.messaging.Messaging.RoutingKeys;
 import com.foodordering.kitchen.command.TicketCommand;
@@ -46,34 +45,38 @@ public class KitchenService {
             log.info("Duplicate order.paid ignored; ticket is {}", existing.get().getStatus());
             return existing.get();
         }
-        List<TicketItem> items = event.items().stream()
-                .map(l -> new TicketItem(l.menuItemId(), l.name(), l.quantity()))
-                .toList();
-        Ticket ticket = new Ticket(event.orderId(), items);
-
-        String rejection = rejectionReason(event);
-        if (rejection != null) {
-            ticket.reject(rejection);
-            tickets.save(ticket);
-            log.info("Order rejected: {}", rejection);
-            publish(RoutingKeys.KITCHEN_REJECTED, ticket);
-            return ticket;
-        }
+        Ticket ticket = new Ticket(event.orderId(), ticketItems(event));
+        Optional<String> rejection = rejectionReason(event);
+        rejection.ifPresent(ticket::reject);
         tickets.save(ticket);
-        log.info("Ticket {} queued", ticket.getTicketId());
+
+        if (rejection.isPresent()) {
+            log.info("Order rejected: {}", rejection.get());
+            publish(RoutingKeys.KITCHEN_REJECTED, ticket);
+        } else {
+            log.info("Ticket {} queued", ticket.getTicketId());
+        }
         return ticket;
     }
 
-    private String rejectionReason(OrderPaidEvent event) {
-        for (OrderLine line : event.items()) {
-            if (unavailableItems.existsById(line.menuItemId())) {
-                return "Item '" + line.name() + "' is unavailable";
-            }
+    private static List<TicketItem> ticketItems(OrderPaidEvent event) {
+        return event.items().stream()
+                .map(l -> new TicketItem(l.menuItemId(), l.name(), l.quantity()))
+                .toList();
+    }
+
+    private Optional<String> rejectionReason(OrderPaidEvent event) {
+        Optional<String> unavailable = event.items().stream()
+                .filter(line -> unavailableItems.existsById(line.menuItemId()))
+                .findFirst()
+                .map(line -> "Item '" + line.name() + "' is unavailable");
+        if (unavailable.isPresent()) {
+            return unavailable;
         }
         if (tickets.countActive() >= ticketLimit) {
-            return "Kitchen is at its limit of " + ticketLimit + " active tickets";
+            return Optional.of("Kitchen is at its limit of " + ticketLimit + " active tickets");
         }
-        return null;
+        return Optional.empty();
     }
 
     /**

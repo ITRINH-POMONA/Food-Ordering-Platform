@@ -1,5 +1,6 @@
 package com.foodordering.payment.messaging;
 
+import com.foodordering.payment.config.RabbitConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.foodordering.contracts.events.KitchenEvent;
@@ -15,6 +16,7 @@ import org.springframework.amqp.core.MessageProperties;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -51,5 +53,12 @@ class PaymentEventListenerTest {
         listener.receive(message(RoutingKeys.KITCHEN_REJECTED, event));
         listener.receive(message(RoutingKeys.KITCHEN_CANCEL_CONFIRMED, event));
         verify(service, times(2)).refund("o1");
+    }
+
+    @Test
+    @Tag("FR-24")
+    @DisplayName("FR-24: the Payment Service handles exactly the routing keys its queue is bound to")
+    void handlesEveryBoundRoutingKey() {
+        assertThat(listener.routingKeys()).containsExactlyInAnyOrderElementsOf(RabbitConfig.SUBSCRIBED_KEYS);
     }
 }

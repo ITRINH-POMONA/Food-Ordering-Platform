@@ -1,5 +1,6 @@
 package com.foodordering.order.messaging;
 
+import com.foodordering.order.config.RabbitConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.foodordering.contracts.events.KitchenEvent;
@@ -240,5 +241,12 @@ class OrderEventListenerTest {
 
         assertThat(seen[0]).isEqualTo(id());
         assertThat(MDC.get("orderId")).isNull();
+    }
+
+    @Test
+    @Tag("FR-24")
+    @DisplayName("FR-24: the Order Service handles exactly the routing keys its queue is bound to")
+    void handlesEveryBoundRoutingKey() {
+        assertThat(listener.routingKeys()).containsExactlyInAnyOrderElementsOf(RabbitConfig.SUBSCRIBED_KEYS);
     }
 }

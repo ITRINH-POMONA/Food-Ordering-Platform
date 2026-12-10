@@ -27,8 +27,8 @@ public class MenuService {
     /** FR-4: list the menu, optionally filtered by category and/or a name fragment. */
     @Transactional(readOnly = true)
     public List<MenuItem> listMenu(String category, String name) {
-        boolean hasCategory = category != null && !category.isBlank();
-        boolean hasName = name != null && !name.isBlank();
+        boolean hasCategory = hasText(category);
+        boolean hasName = hasText(name);
         if (hasCategory && hasName) {
             return repository.findByCategoryIgnoreCaseAndNameContainingIgnoreCaseOrderByName(
                     category.trim(), name.trim());
@@ -57,7 +57,7 @@ public class MenuService {
      */
     @Transactional
     public int importMeals(String query, String category) {
-        List<MenuItem> fetched = (category != null && !category.isBlank())
+        List<MenuItem> fetched = hasText(category)
                 ? source.byCategory(category.trim())
                 : source.search(query.trim());
         for (MenuItem item : fetched) {
@@ -80,5 +80,9 @@ public class MenuService {
         MenuItem item = getItem(id);
         item.setAvailable(available);
         return repository.save(item);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }
